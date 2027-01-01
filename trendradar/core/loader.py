@@ -174,8 +174,12 @@ def _load_weight_config(config_data: Dict) -> Dict:
     }
 
 
-def _load_rss_config(config_data: Dict) -> Dict:
-    """加载 RSS 配置"""
+def _load_rss_config(
+    config_data: Dict, config_dir: str = "config", *, quiet: bool = False
+) -> Dict:
+    """加载 RSS 配置（支持 OPML 多文件 + 兼容旧版 feeds 列表）"""
+    from trendradar.crawler.rss.opml import load_feeds_from_opml_files, merge_feed_lists
+
     rss = config_data.get("rss", {})
     advanced = config_data.get("advanced", {})
     advanced_rss = advanced.get("rss", {})
@@ -192,20 +196,39 @@ def _load_rss_config(config_data: Dict) -> Dict:
     try:
         max_age_days = int(raw_max_age)
         if max_age_days < 0:
-            print(f"[警告] RSS freshness_filter.max_age_days 为负数 ({max_age_days})，使用默认值 3")
+            if not quiet:
+                print(f"[警告] RSS freshness_filter.max_age_days 为负数 ({max_age_days})，使用默认值 3")
             max_age_days = 3
     except (ValueError, TypeError):
-        print(f"[警告] RSS freshness_filter.max_age_days 格式错误 ({raw_max_age})，使用默认值 3")
+        if not quiet:
+            print(f"[警告] RSS freshness_filter.max_age_days 格式错误 ({raw_max_age})，使用默认值 3")
         max_age_days = 3
 
-    # RSS 配置直接从 config.yaml 读取，不再支持环境变量
+    # OPML 优先；旧版 feeds 仍可用并与 OPML 合并（URL 去重，OPML 优先）
+    opml_files = rss.get("opml_files") or rss.get("opml") or []
+    inline_feeds = rss.get("feeds") or []
+    opml_feeds = load_feeds_from_opml_files(
+        opml_files, config_dir=config_dir, quiet=quiet
+    )
+    feeds = merge_feed_lists(opml_feeds, inline_feeds)
+
+    if not quiet:
+        if opml_files and inline_feeds:
+            print(
+                f"[RSS] OPML {len(opml_feeds)} 个源 + 内联 feeds {len(inline_feeds)} 个，"
+                f"合并后 {len(feeds)} 个"
+            )
+        elif feeds:
+            print(f"[RSS] 共加载 {len(feeds)} 个订阅源")
+
     return {
         "ENABLED": rss.get("enabled", False),
         "REQUEST_INTERVAL": advanced_rss.get("request_interval", 2000),
         "TIMEOUT": advanced_rss.get("timeout", 15),
         "USE_PROXY": advanced_rss.get("use_proxy", False),
         "PROXY_URL": rss_proxy_url,
-        "FEEDS": rss.get("feeds", []),
+        "OPML_FILES": opml_files,
+        "FEEDS": feeds,
         "FRESHNESS_FILTER": {
             "ENABLED": freshness_filter.get("enabled", True),  # 默认启用
             "MAX_AGE_DAYS": max_age_days,
@@ -704,8 +727,9 @@ def load_config(config_path: Optional[str] = None) -> Dict[str, Any]:
     platforms_config = config_data.get("platforms", {})
     config["PLATFORMS"] = [p for p in platforms_config.get("sources", []) if p.get("enabled", True)]
 
-    # RSS 配置
-    config["RSS"] = _load_rss_config(config_data)
+    # RSS 配置（OPML 路径相对 config.yaml 所在目录）
+    config_dir = str(Path(config_path).parent) if config_path else "config"
+    config["RSS"] = _load_rss_config(config_data, config_dir=config_dir)
 
     # AI 模型共享配置
     config["AI"] = _load_ai_config(config_data)

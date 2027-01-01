@@ -106,10 +106,13 @@ platforms:
 # ===============================================================
 # 3. Data Source - RSS feeds
 #
-# Stored separately from hot-list data and shown as a time stream.
-# Each feed: id (unique), name (display), url (subscription URL)
-# enabled: optional, defaults to true
-# max_age_days: optional, overrides global freshness_filter.max_age_days
+# Feeds live in OPML files under config/rss/. Multiple files are
+# merged in order (same URL is deduplicated; earlier wins).
+# Legacy inline `feeds` are still supported and merged after OPML.
+#
+# Common OPML outline attributes:
+#   text/title, xmlUrl (required), type, id (optional),
+#   enabled (optional extension), maxAgeDays (optional extension)
 # ===============================================================
 rss:
   enabled: true                       # Enable RSS crawling (true=on, false=off)
@@ -123,31 +126,21 @@ rss:
                                       # - Positive integer: push only articles within N days
                                       # - 0: disable filtering, push all articles
 
-  # A single feed may set max_age_days to override the global setting:
-  # - Not set: use global freshness_filter.max_age_days (default 3 days)
-  # - Positive integer: override the global setting, push only articles within this many days
-  # - 0: disable freshness filtering for this feed, push all articles
-  feeds:
-    - id: "hacker-news"
-      name: "Hacker News"
-      url: "https://hnrss.org/frontpage"
-
-    - id: "ruanyifeng"
-      name: "Ruan Yi Feng's Blog"
-      url: "http://www.ruanyifeng.com/blog/atom.xml"
-      enabled: false                  # Disabled
-      # max_age_days: 3               # Example: push articles within 3 days (slower-updating blogs)
-
-    - id: "yahoo-finance"
-      name: "Yahoo Finance"
-      url: "https://finance.yahoo.com/news/rssindex"
-
-    # Custom feed example
-    # - id: "custom-feed"
-    #   name: "Custom Feed"
-    #   url: "https://example.com/feed.xml"
+  # OPML file list (paths relative to the config/ directory)
+  # String form, or {file, enabled} to toggle a whole collection.
+  opml_files:
+    - "rss/default.opml"
+    # - "rss/BestBlogs_RSS_ALL.opml"  # large collection; enable when needed
+    # - file: "rss/BestBlogs_RSS_ALL.opml"
     #   enabled: false
-    #   max_age_days: 0               # Example: disable filtering, push all articles
+
+  # Legacy inline feeds (merged with OPML; URL duplicates keep OPML entry)
+  # feeds:
+  #   - id: "custom-feed"
+  #     name: "Custom Feed"
+  #     url: "https://example.com/feed.xml"
+  #     enabled: false
+  #     max_age_days: 0
 
 
 # ===============================================================

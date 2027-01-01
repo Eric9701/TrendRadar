@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+	<head>
+		<title>TrendRadar default RSS feeds</title>
+	</head>
+	<body>
+		<outline text="Hacker News" title="Hacker News" type="rss" xmlUrl="https://hnrss.org/frontpage" htmlUrl="https://news.ycombinator.com/" id="hacker-news"/>
+		<!-- 默认禁用：可按需在 OPML 去掉 enabled="false"，或在其它 OPML 中启用 -->
+		<outline text="阮一峰的网络日志" title="阮一峰的网络日志" type="rss" xmlUrl="http://www.ruanyifeng.com/blog/atom.xml" htmlUrl="https://www.ruanyifeng.com/blog/" id="ruanyifeng" enabled="false"/>
+		<outline text="雅虎财经" title="雅虎财经" type="rss" xmlUrl="https://finance.yahoo.com/news/rssindex" htmlUrl="https://finance.yahoo.com/" id="yahoo-finance"/>
+	</body>
+</opml>

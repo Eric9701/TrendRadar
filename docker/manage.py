@@ -450,17 +450,22 @@ def _read_proc_cmdline(pid: int) -> str:
 
 
 def _is_expected_webserver_process(pid: int) -> bool:
-    """检查 pid 是否是当前端口的 http.server 进程。"""
+    """检查 pid 是否是当前端口的 Web 服务进程（看板或旧版 http.server）。"""
     cmdline = _read_proc_cmdline(pid)
     if not cmdline:
         return False
-    return "http.server" in cmdline and str(WEBSERVER_PORT) in cmdline
+    port_ok = str(WEBSERVER_PORT) in cmdline
+    return port_ok and (
+        "trendradar.web" in cmdline
+        or "http.server" in cmdline
+        or "trendradar/web" in cmdline
+    )
 
 
 def _terminate_webserver_process(pid: int, require_expected: bool = True) -> bool:
     """尝试终止 Web 服务器进程。
 
-    require_expected=True 时，仅终止确认是 http.server 的进程，避免误杀。
+    require_expected=True 时，仅终止确认是看板/http.server 的进程，避免误杀。
     """
     try:
         os.kill(pid, 0)
@@ -501,16 +506,30 @@ def _is_webserver_running(pid: int) -> bool:
             def redirect_request(self, req, fp, code, msg, headers, newurl):
                 raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
         opener = urllib.request.build_opener(_NoRedirect)
-        req = urllib.request.Request(f"http://127.0.0.1:{WEBSERVER_PORT}/", method="HEAD")
-        opener.open(req, timeout=3)
-        return True
-    except Exception:
+        # 优先探测看板 API；兼容旧版静态服务根路径
+        for probe in (f"http://127.0.0.1:{WEBSERVER_PORT}/api/health",
+                      f"http://127.0.0.1:{WEBSERVER_PORT}/"):
+            try:
+                req = urllib.request.Request(probe, method="HEAD")
+                opener.open(req, timeout=3)
+                return True
+            except urllib.error.HTTPError as e:
+                # 302/405 等也说明端口上有 HTTP 服务
+                if e.code in (200, 301, 302, 303, 307, 308, 405):
+                    return True
+            except Exception:
+                continue
         try:
             time.sleep(1)
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{WEBSERVER_PORT}/api/health", method="GET"
+            )
             opener.open(req, timeout=3)
             return True
         except Exception:
             return False
+    except Exception:
+        return False
 
 
 def _cleanup_stale_pid():
@@ -529,9 +548,9 @@ def _cleanup_stale_pid():
 
 
 def start_webserver():
-    """启动 Web 服务器托管 output 目录"""
+    """启动 Web 服务器：集合看板 API + output 静态报告"""
     print(f"🌐 启动 Web 服务器 (端口: {WEBSERVER_PORT})...")
-    print(f"  🔒 安全提示：仅提供静态文件访问，限制在 {WEBSERVER_DIR} 目录")
+    print(f"  🔒 只读 API + 静态报告；看板入口 /board/")
 
     # 检查是否已经运行
     if Path(WEBSERVER_PID_FILE).exists():
@@ -542,7 +561,8 @@ def start_webserver():
             # 使用增强的进程检查
             if _is_webserver_running(old_pid):
                 print(f"  ⚠️ Web 服务器已在运行 (PID: {old_pid})")
-                print(f"  💡 访问: http://localhost:{WEBSERVER_PORT}")
+                print(f"  💡 看板: http://localhost:{WEBSERVER_PORT}/board/")
+                print(f"  💡 报告: http://localhost:{WEBSERVER_PORT}/")
                 print("  💡 停止服务: python manage.py stop_webserver")
                 return
 
@@ -561,15 +581,19 @@ def start_webserver():
         return
 
     try:
-        # 启动 HTTP 服务器
-        # 使用 --bind 绑定到 0.0.0.0 使容器内部可访问
-        # 工作目录限制在 WEBSERVER_DIR，防止访问其他目录
+        env = os.environ.copy()
+        env.setdefault("TRENDRADAR_ROOT", "/app")
+        env.setdefault("WEBSERVER_PORT", str(WEBSERVER_PORT))
+        env.setdefault("BOARD_ENABLED", "true")
+
+        # 集合看板服务（API + /board + output 静态文件）
         process = subprocess.Popen(
-            [sys.executable, '-m', 'http.server', str(WEBSERVER_PORT), '--bind', '0.0.0.0'],
-            cwd=WEBSERVER_DIR,
+            [sys.executable, "-m", "trendradar.web"],
+            cwd="/app",
+            env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            start_new_session=True
+            start_new_session=True,
         )
 
         # 等待一下确保服务器启动
@@ -581,9 +605,10 @@ def start_webserver():
             with open(WEBSERVER_PID_FILE, 'w') as f:
                 f.write(str(process.pid))
             print(f"  ✅ Web 服务器已启动 (PID: {process.pid})")
-            print(f"  📁 服务目录: {WEBSERVER_DIR} (只读，仅静态文件)")
-            print(f"  🌐 访问地址: http://localhost:{WEBSERVER_PORT}")
-            print(f"  📄 首页: http://localhost:{WEBSERVER_PORT}/index.html")
+            print(f"  📁 报告目录: {WEBSERVER_DIR}")
+            print(f"  🗂  集合看板: http://localhost:{WEBSERVER_PORT}/board/")
+            print(f"  🔌 API: http://localhost:{WEBSERVER_PORT}/api/health")
+            print(f"  📄 HTML 报告: http://localhost:{WEBSERVER_PORT}/")
             print("  💡 停止服务: python manage.py stop_webserver")
         else:
             print(f"  ❌ Web 服务器启动失败")
@@ -630,9 +655,10 @@ def webserver_status():
         # 使用增强的进程检查
         if _is_webserver_running(pid):
             print(f"  ✅ 运行中 (PID: {pid})")
-            print(f"  📁 服务目录: {WEBSERVER_DIR}")
-            print(f"  🌐 访问地址: http://localhost:{WEBSERVER_PORT}")
-            print(f"  📄 首页: http://localhost:{WEBSERVER_PORT}/index.html")
+            print(f"  📁 报告目录: {WEBSERVER_DIR}")
+            print(f"  🗂  集合看板: http://localhost:{WEBSERVER_PORT}/board/")
+            print(f"  🔌 API: http://localhost:{WEBSERVER_PORT}/api/health")
+            print(f"  📄 HTML 报告: http://localhost:{WEBSERVER_PORT}/")
             print("  💡 停止服务: python manage.py stop_webserver")
         else:
             print(f"  ⭕ 未运行 (PID 文件存在但进程不可用)")
@@ -654,7 +680,7 @@ def show_help():
   files            - 显示输出文件
   logs             - 实时查看日志
   restart          - 重启说明
-  start_webserver  - 启动 Web 服务器托管 output 目录
+  start_webserver  - 启动 Web 服务器（集合看板 + HTML 报告）
   stop_webserver   - 停止 Web 服务器
   webserver_status - 查看 Web 服务器状态
   help             - 显示此帮助
@@ -694,7 +720,8 @@ def show_help():
      - 启动: start_webserver
      - 停止: stop_webserver
      - 状态: webserver_status
-     - 访问: http://localhost:8080
+     - 集合看板: http://localhost:8080/board/
+     - HTML 报告: http://localhost:8080/
 """
     print(help_text)
 

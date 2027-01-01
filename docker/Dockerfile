@@ -61,6 +61,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # 再复制项目代码并安装项目本身
 COPY docker/manage.py .
 COPY trendradar/ ./trendradar/
+COPY board/ ./board/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev
 

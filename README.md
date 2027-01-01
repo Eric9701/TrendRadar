@@ -1056,14 +1056,24 @@ frequency_words.txt 文件增加了一个【必须词】功能，使用 + 号
 
 > 💡 详细配置教程见 [配置详解 - 平台配置](#1-我要看哪些平台)
 
-### **RSS 订阅源支持**（v4.5.0 新增）
+### **RSS 订阅源支持**（v4.5.0 新增 · OPML 多文件）
 
 支持 RSS/Atom 订阅源抓取，按关键词分组统计（与热榜格式一致）：
 
-- **统一格式**：RSS 与热榜使用相同的关键词匹配和显示格式
-- **简单配置**：直接在 `config.yaml` 中添加 RSS 源
+- **OPML 配置**：订阅源放在 `config/rss/*.opml`，在 `config.yaml` 的 `rss.opml_files` 中引用，支持多个合集按顺序合并
+- **大型合集**：可启用 `config/rss/BestBlogs_RSS_ALL.opml` 等第三方 OPML（默认不大包启用，按需取消注释）
+- **兼容旧版**：仍可在 `config.yaml` 写内联 `feeds`，会与 OPML 按 URL 去重合并
 - **合并推送**：热榜和 RSS 合并为一条消息推送
 - **新鲜度过滤**：自动过滤超过指定天数的旧文章，避免重复推送。支持全局默认天数和单源独立设置
+
+```yaml
+# config/config.yaml
+rss:
+  enabled: true
+  opml_files:
+    - "rss/default.opml"
+    # - "rss/BestBlogs_RSS_ALL.opml"
+```
 
 > 💡 RSS 使用与热榜相同的 `frequency_words.txt` 进行关键词过滤
 
@@ -2842,6 +2852,9 @@ TrendRadar 提供两个独立的 Docker 镜像，可根据需求选择部署：
 │   ├── config.yaml                 # 核心功能配置（必需）
 │   ├── frequency_words.txt         # 关键词配置（必需）
 │   ├── timeline.yaml               # 时间线配置
+│   ├── rss/                        # RSS OPML 订阅源目录
+│   │   ├── default.opml            # 默认订阅源
+│   │   └── BestBlogs_RSS_ALL.opml  # 可选大型合集
 │   ├── ai_analysis_prompt.txt      # AI 分析提示词（可选）
 │   ├── ai_translation_prompt.txt   # AI 翻译提示词（可选）
 │   ├── ai_interests.txt            # AI 兴趣过滤配置（可选）
@@ -3050,12 +3063,17 @@ docker rm trendradar
 ```
 
 > 💡 **Web 服务器说明**：
-> - cron 模式下自动启动，通过浏览器访问 `http://localhost:8080` 查看最新报告
-> - 通过目录导航访问历史报告（如：`http://localhost:8080/2025-xx-xx/`）
-> - 端口可在 `.env` 文件中配置 `WEBSERVER_PORT` 参数
+> - 集合看板：`http://localhost:8080/board/`（实时读库；**配置**页快捷开关；**编辑**页改 YAML/关键词）
+> - 配置编辑 API：`PUT /api/config/files/{name}` · `POST /api/config/patch`（保存前自动 `.bak` 备份）
+> - 可用 `CONFIG_EDIT_ENABLED=false` 关闭写入；Docker 需 config 卷可写（已去掉 `:ro`）
+> - HTML 报告：`http://localhost:8080/`（兼容原有静态报告）
+> - API 探活：`http://localhost:8080/api/health`
+> - 通过目录导航访问历史报告（如：`http://localhost:8080/html/2025-xx-xx/`）
+> - 端口可在 `.env` 文件中配置 `WEBSERVER_PORT`；可用 `BOARD_ENABLED=false` 关闭看板前端
 > - 手动停止：`docker exec -it trendradar python manage.py stop_webserver`
 > - 手动启动：`docker exec -it trendradar python manage.py start_webserver`
-> - 安全提示：仅提供静态文件访问，限制在 output 目录，只绑定本地访问
+> - 本地开发：`python -m trendradar.web`
+> - 安全提示：API 只读且通知密钥脱敏；compose 默认仅绑定 `127.0.0.1`
 
 #### 数据持久化
 
@@ -3077,8 +3095,9 @@ TrendRadar 生成的当日汇总 HTML 报告会同时保存到两个位置：
 # 1. 启动 Web 服务器
 docker exec -it trendradar python manage.py start_webserver
 # 2. 在浏览器访问
-http://localhost:8080                           # 访问最新报告（默认 index.html）
-http://localhost:8080/html/2025-xx-xx/          # 访问指定日期的报告
+http://localhost:8080/board/                    # 集合看板（配置 + 实时内容）
+http://localhost:8080                           # 最新 HTML 报告
+http://localhost:8080/html/2025-xx-xx/          # 指定日期的报告
 
 # 方式 2：直接打开文件（本地环境）
 open ./output/index.html             # macOS

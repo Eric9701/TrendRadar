@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrendRadar 集合看板</title>
+  <link rel="stylesheet" href="./assets/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a href="#/" class="brand-link">TrendRadar</a>
+      <span class="brand-sub">集合看板</span>
+    </div>
+    <nav class="nav">
+      <a href="#/" data-nav="overview">概览</a>
+      <a href="#/config" data-nav="config">配置</a>
+      <a href="#/edit" data-nav="edit">编辑</a>
+      <a href="#/content" data-nav="content">内容</a>
+    </nav>
+    <div class="top-actions">
+      <button type="button" id="btn-refresh" class="btn ghost" title="刷新">刷新</button>
+      <a class="btn ghost" href="/" target="_blank" rel="noopener">HTML 报告</a>
+      <a class="btn ghost" href="https://sansan0.github.io/TrendRadar/" target="_blank" rel="noopener">配置编辑器</a>
+    </div>
+  </header>
+
+  <main id="app" class="app">
+    <div class="loading">加载中…</div>
+  </main>
+
+  <footer class="footer">
+    <span id="footer-meta">—</span>
+  </footer>
+
+  <script src="./assets/app.js"></script>
+</body>
+</html>

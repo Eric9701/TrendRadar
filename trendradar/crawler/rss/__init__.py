@@ -7,5 +7,12 @@ RSS 抓取模块
 
 from .parser import RSSParser
 from .fetcher import RSSFetcher, RSSFeedConfig
+from .opml import load_feeds_from_opml_files, parse_opml_file
 
-__all__ = ["RSSParser", "RSSFetcher", "RSSFeedConfig"]
+__all__ = [
+    "RSSParser",
+    "RSSFetcher",
+    "RSSFeedConfig",
+    "load_feeds_from_opml_files",
+    "parse_opml_file",
+]

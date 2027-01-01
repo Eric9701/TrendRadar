@@ -105,10 +105,16 @@ platforms:
 # ===============================================================
 # 3. 数据源 - RSS 订阅
 #
-# 与热榜数据分开存储，按时间流展示
-# 每个源配置：id(唯一标识)、name(显示名称)、url(订阅地址)
-# enabled: 可选，默认 true
-# max_age_days: 可选，覆盖全局 freshness_filter.max_age_days
+# 订阅源已独立到 OPML 文件（目录：config/rss/），支持多个文件按顺序合并。
+# 同 URL 去重（先出现者优先）。可与下方旧版 feeds 并存（兼容）。
+#
+# OPML 条目常用属性：
+#   text/title  显示名称
+#   xmlUrl      订阅地址（必需）
+#   type        rss / atom（可选）
+#   id          自定义唯一标识（可选；不写则按 URL 自动生成）
+#   enabled     false 时跳过该源（可选扩展）
+#   maxAgeDays  覆盖全局新鲜度天数（可选扩展）
 # ===============================================================
 rss:
   enabled: true                       # 是否启用 RSS 抓取（true=启用, false=关闭）
@@ -122,31 +128,21 @@ rss:
                                       # - 正整数：只推送 N 天内的文章
                                       # - 0：禁用过滤，推送所有文章
 
-  # 单个 feed 可配置 max_age_days 覆盖全局设置：
-  # - 不配置：使用全局 freshness_filter.max_age_days（默认 3 天）
-  # - 正整数：覆盖全局设置，只推送此天数内的文章
-  # - 0：禁用此频道的新鲜度过滤，推送所有文章
-  feeds:
-    - id: "hacker-news"
-      name: "Hacker News"
-      url: "https://hnrss.org/frontpage"
+  # OPML 文件列表（路径相对 config/ 目录）
+  # 支持字符串，或 {file, enabled} 对象（enabled=false 可临时关掉整个合集）
+  opml_files:
+    - "rss/default.opml"              # 默认少量订阅源
+    - "rss/BestBlogs_RSS_ALL.opml"  # 大型合集（数百源），按需取消注释启用
+    # - file: "rss/BestBlogs_RSS_ALL.opml"
+    #   enabled: false                # 示例：保留配置但默认不加载
 
-    - id: "ruanyifeng"
-      name: "阮一峰的网络日志"
-      url: "http://www.ruanyifeng.com/blog/atom.xml"
-      enabled: false                  # 禁用
-      # max_age_days: 3               # 示例：推送 3 天内的文章（更新较慢的博客）
-     
-    - id: "yahoo-finance"
-      name: "雅虎财经"
-      url: "https://finance.yahoo.com/news/rssindex"
-
-    # 自定义源示例
-    # - id: "custom-feed"
-    #   name: "自定义源"
-    #   url: "https://example.com/feed.xml"
-    #   enabled: false
-    #   max_age_days: 0               # 示例：禁用过滤，推送所有文章
+  # 兼容旧版：仍可直接写 feeds，会与 OPML 合并（同 URL 以 OPML 为准）
+  # feeds:
+  #   - id: "custom-feed"
+  #     name: "自定义源"
+  #     url: "https://example.com/feed.xml"
+  #     enabled: false
+  #     max_age_days: 0
 
 
 # ===============================================================
@@ -411,7 +407,7 @@ ai:
   # 完整列表: https://docs.litellm.ai/docs/providers
   # 如果你对于看英文文档比较头疼，那么可以点击页面右下角的 【Ask AI】 ,用中文询问怎么配置
 
-  model: "deepseek/deepseek-flash"
+  model: "openai/deepseek-v4-flash"
 
   api_key: ""                       # API Key（建议使用环境变量 AI_API_KEY）
   
