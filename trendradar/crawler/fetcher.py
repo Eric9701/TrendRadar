@@ -207,7 +207,7 @@ class DataFetcher:
                         # 跳过无效标题（None、float、空字符串）
                         if title is None or isinstance(title, float) or not str(title).strip():
                             continue
-                        title = str(title).strip()
+                        title = " ".join(str(title).split())
                         url = item.get("url", "")
                         mobile_url = item.get("mobileUrl", "")
 

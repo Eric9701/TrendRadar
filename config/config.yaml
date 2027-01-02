@@ -99,6 +99,9 @@ platforms:
     - id: "zhihu"
       name: "知乎"
       expected_domain: "zhihu.com"
+    - id: "github-trending-today"
+      name: "GitHub 趋势"
+      expected_domain: "github.com"
 
 
 

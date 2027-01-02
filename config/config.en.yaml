@@ -100,6 +100,9 @@ platforms:
     - id: "zhihu"
       name: "Zhihu"
       expected_domain: "zhihu.com"
+    - id: "github-trending-today"
+      name: "GitHub Trending"
+      expected_domain: "github.com"
 
 
 
